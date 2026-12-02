@@ -1,0 +1,161 @@
+{
+  "module": "engineering_finding_engine",
+  "module_version": "1.0.0",
+  "finding_count": 5,
+  "findings": [
+    {
+      "finding_id": "PQ-DATA-001",
+      "category": "Data consistency",
+      "severity": "Informational",
+      "status": "Confirmed",
+      "parameter": "P-Q-S relationship",
+      "scope": "Total measurement",
+      "observation": "Measured active, reactive and apparent power are internally consistent within the reconciliation result produced by the P-Q-S analysis.",
+      "evidence": [
+        "Mean absolute reconciliation error = 0.002914 kVA.",
+        "Maximum absolute reconciliation error = 0.198095 kVA.",
+        "Maximum absolute relative error = 0.190 %."
+      ],
+      "correlation": [],
+      "engineering_interpretation": "The measured P, Q and S channels provide a coherent basis for subsequent power-factor and reactive-power interpretation in the analysed sample set.",
+      "possible_cause_or_contribution": "Not applicable; this is a measurement-consistency finding.",
+      "confidence": "High",
+      "impact": "Supports traceability and confidence in the calculated P-Q-S relationships.",
+      "recommendation": "Retain the reconciliation result as part of the audit calculation trail.",
+      "verification": "Repeat the same reconciliation whenever the source dataset or mapping is changed.",
+      "limitation": "This check validates mathematical consistency of the available measurements; it does not validate instrument accuracy or installation correctness.",
+      "source_analysis": [
+        "pq_relationship_analysis.json"
+      ]
+    },
+    {
+      "finding_id": "PQ-REACTIVE-001",
+      "category": "Reactive power behaviour",
+      "severity": "Observation",
+      "status": "Confirmed",
+      "parameter": "Reactive power / apparent power",
+      "scope": "Total measurement",
+      "observation": "Reactive-power magnitude forms a measurable component of apparent power throughout the analysed period.",
+      "evidence": [
+        "Mean calculated |Q|/S = 26.04 % over 4319 coincident samples.",
+        "Maximum calculated |Q|/S = 39.63 %."
+      ],
+      "correlation": [
+        "Measured kVAR vs kW Pearson correlation is 0.848 (positive).",
+        "Measured kVAR vs kVA Pearson correlation is 0.888 (positive)."
+      ],
+      "engineering_interpretation": "The measured data shows that reactive power is a material component of the apparent-power demand during the recording period. The data alone does not identify which downstream loads or devices contribute to this behaviour.",
+      "possible_cause_or_contribution": "Reactive electrical loads may contribute to the observed Q component; the specific equipment cannot be identified from the available incomer data alone.",
+      "confidence": "High for observation; Low for equipment attribution",
+      "impact": "Reactive power increases the apparent-power component associated with the measured load. Any financial, capacity or tariff impact requires applicable site information and criteria.",
+      "recommendation": "Review the operating behaviour of reactive loads and any existing power-factor correction system using site equipment information and operating records.",
+      "verification": "Correlate future measurements with capacitor/APFC operating status and major load operation, if those records are available.",
+      "limitation": "No site tariff, PF target, transformer rating, capacitor-bank status or downstream load inventory has been used in this finding.",
+      "source_analysis": [
+        "pq_relationship_analysis.json"
+      ]
+    },
+    {
+      "finding_id": "PQ-REL-001",
+      "category": "Power relationship",
+      "severity": "Observation",
+      "status": "Confirmed",
+      "parameter": "kW and kVA",
+      "scope": "Total measurement",
+      "observation": "Apparent power closely follows active power over the measured sample set.",
+      "evidence": [
+        "Pearson correlation between kW and kVA = 0.9967.",
+        "Correlation was calculated from 4319 coincident valid samples."
+      ],
+      "correlation": [
+        "Measured kW vs kVA Pearson correlation is 0.997 (positive).",
+        "Measured kVAR vs kVA Pearson correlation is 0.888 (positive)."
+      ],
+      "engineering_interpretation": "The measured active-power and apparent-power profiles move closely together during the recording. This describes the measured statistical relationship only and does not establish the cause of the relationship.",
+      "possible_cause_or_contribution": "The relationship is mathematically consistent with the simultaneous variation of P and Q in the measured load; specific equipment contributions are not identifiable from correlation alone.",
+      "confidence": "High for measured correlation; Low for causation",
+      "impact": "Provides useful context for interpreting apparent-power demand and power-factor behaviour.",
+      "recommendation": "Use the kW, kVAR and kVA profiles together when reviewing load behaviour and capacity requirements.",
+      "verification": "Compare the relationship against operating schedules and major-load status during a future measurement campaign.",
+      "limitation": "Correlation does not prove causation and does not provide a capacity limit without applicable equipment ratings.",
+      "source_analysis": [
+        "pq_relationship_analysis.json"
+      ]
+    },
+    {
+      "finding_id": "PQ-PF-001",
+      "category": "Power-factor behaviour",
+      "severity": "Observation",
+      "status": "Confirmed",
+      "parameter": "PF and DPF",
+      "scope": "Total measurement",
+      "observation": "Measured true power factor and displacement power factor exhibit a strong positive statistical relationship.",
+      "evidence": [
+        "Pearson correlation between PF and DPF = 0.9462.",
+        "The comparison uses 4319 coincident valid samples."
+      ],
+      "correlation": [
+        "Measured PF vs DPF Pearson correlation is 0.946 (positive)."
+      ],
+      "engineering_interpretation": "The measured PF and DPF profiles generally move together in this dataset. This finding alone does not quantify harmonic distortion impact on PF or identify its source.",
+      "possible_cause_or_contribution": "No specific cause is assigned from this correlation alone.",
+      "confidence": "High for measured correlation; Low for causal attribution",
+      "impact": "Supports joint interpretation of true and displacement power factor behaviour.",
+      "recommendation": "Review PF together with harmonic measurements before attributing PF behaviour to displacement or distortion effects.",
+      "verification": "Correlate PF, DPF, THDi and individual harmonic behaviour over the same operating periods.",
+      "limitation": "A correlation value alone cannot separate displacement effects from distortion effects.",
+      "source_analysis": [
+        "pq_relationship_analysis.json"
+      ]
+    },
+    {
+      "finding_id": "PQ-PHASE-001",
+      "category": "Phase comparison",
+      "severity": "Observation",
+      "status": "Confirmed",
+      "parameter": "Reactive-power share |Q|/S",
+      "scope": "Phase comparison",
+      "observation": "The mean reactive-power share differs between phases, with L1 highest at 29.87 % and L3 lowest at 23.87 %.",
+      "evidence": [
+        "L1: mean |Q|/S = 29.87 %.",
+        "L2: mean |Q|/S = 24.01 %.",
+        "L3: mean |Q|/S = 23.87 %.",
+        "Maximum phase-to-phase difference in mean |Q|/S = 5.99 percentage points."
+      ],
+      "correlation": [],
+      "engineering_interpretation": "The phase-wise reactive-power contribution is not identical in the measured data. This indicates phase-level differences in the measured P-Q relationship, but it does not by itself identify the downstream source.",
+      "possible_cause_or_contribution": "Different phase loading or phase-specific reactive loads may contribute; downstream equipment attribution requires additional evidence.",
+      "confidence": "High for phase comparison; Low for source attribution",
+      "impact": "May be relevant when assessing phase-wise loading and the distribution of reactive demand.",
+      "recommendation": "Review phase-wise load distribution and major single-phase/reactive loads if phase-level optimisation is required.",
+      "verification": "Repeat phase-wise measurements while recording the operating status of major loads and any PF-correction equipment.",
+      "limitation": "No downstream load inventory or equipment operating status was available to identify the source of the phase difference.",
+      "source_analysis": [
+        "pq_relationship_analysis.json"
+      ]
+    }
+  ],
+  "summary": {
+    "categories": [
+      "Data consistency",
+      "Phase comparison",
+      "Power relationship",
+      "Power-factor behaviour",
+      "Reactive power behaviour"
+    ],
+    "severity_counts": {
+      "Informational": 1,
+      "Observation": 4
+    },
+    "status_counts": {
+      "Confirmed": 5
+    },
+    "source_analysis_files": [
+      "/mnt/data/pq_relationship_analysis_test.json"
+    ]
+  },
+  "self_test": {
+    "status": "PASS",
+    "errors": []
+  }
+}

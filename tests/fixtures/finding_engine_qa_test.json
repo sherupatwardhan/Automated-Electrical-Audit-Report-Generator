@@ -1,0 +1,57 @@
+{
+  "module": "engineering_finding_engine_qa",
+  "module_version": "1.0.0",
+  "checked_finding_count": 5,
+  "passed_finding_count": 9,
+  "failed_finding_count": 0,
+  "overall_status": "PASS",
+  "errors": [],
+  "warnings": [],
+  "checks": [
+    {
+      "finding_id": "PQ-DATA-001",
+      "status": "PASS",
+      "reason": "present"
+    },
+    {
+      "finding_id": "PQ-REACTIVE-001",
+      "status": "PASS",
+      "reason": "present"
+    },
+    {
+      "finding_id": "PQ-REL-001",
+      "status": "PASS",
+      "reason": "present"
+    },
+    {
+      "finding_id": "PQ-PF-001",
+      "status": "PASS",
+      "reason": "present"
+    },
+    {
+      "finding_id": "PQ-PHASE-001",
+      "status": "PASS",
+      "reason": "present"
+    },
+    {
+      "finding_id": "PQ-DATA-001",
+      "check": "reconciliation evidence",
+      "status": "PASS"
+    },
+    {
+      "finding_id": "PQ-REACTIVE-001",
+      "check": "reactive-share evidence",
+      "status": "PASS"
+    },
+    {
+      "finding_id": "PQ-REL-001",
+      "check": "kW-kVA evidence",
+      "status": "PASS"
+    },
+    {
+      "finding_id": "PQ-PF-001",
+      "check": "PF-DPF evidence",
+      "status": "PASS"
+    }
+  ]
+}
