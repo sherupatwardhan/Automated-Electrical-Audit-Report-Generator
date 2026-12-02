@@ -58,6 +58,26 @@ def run_report_qa(
 
     section_titles = [s.title for s in report_data.sections if s.available]
     checks.append({
+        "check": "core_analysis_qa_integrated",
+        "status": "PASS"
+        if all(
+            q.status not in {"UNKNOWN", "NOT AVAILABLE"}
+            for q in report_data.qa_status
+            if q.name in {
+                "voltage_analysis_qa",
+                "current_analysis_qa",
+                "frequency_analysis_qa",
+                "power_analysis_qa",
+                "pf_analysis_qa",
+                "pq_relationship_analysis_qa",
+                "harmonic_analysis_qa",
+                "finding_engine_qa",
+            }
+        )
+        else "FAIL",
+    })
+
+    checks.append({
         "check": "core_m1_sections_present",
         "status": "PASS"
         if all(
