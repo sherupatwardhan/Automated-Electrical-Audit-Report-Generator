@@ -514,11 +514,28 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
         and str(f.possible_cause_or_contribution).strip().lower() not in {"not applicable", "none"}
     ]
     if root_cause_findings:
+        root_cause_table = MetricTable(
+            table_id="root_cause_contribution_summary",
+            title="Possible Cause / Contribution Summary",
+            columns=["Finding", "Possible cause / contribution", "Confidence", "Verification"],
+            rows=[
+                [
+                    f.finding_id,
+                    f.possible_cause_or_contribution,
+                    f.confidence,
+                    f.verification,
+                ]
+                for f in root_cause_findings
+            ],
+            notes=[
+                "These entries are possible causes/contributions recorded by the finding engine. They are not confirmed root causes unless separately supported by evidence.",
+            ],
+        )
         sections.append(_section(
             "root_cause_assessment",
             "5. Root Cause / Contribution Assessment",
-            summary="Possible causes and contributions are hypotheses supported to the extent stated in each finding; correlation is not treated as proof of causation.",
-            observations=root_cause_findings,
+            summary="Possible causes and contributions are shown as hypotheses with the confidence and verification method retained from the engineering finding engine.",
+            tables=[root_cause_table],
         ))
 
     qa_files = [
