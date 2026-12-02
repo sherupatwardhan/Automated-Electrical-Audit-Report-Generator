@@ -642,6 +642,119 @@ def generate_individual_voltage_harmonic_spectrum(
     )
 
 
+def generate_thd_phase_comparison_graph(
+    dataset: Any,
+    output_directory: str | Path,
+    *,
+    parameter: str,
+    graph_id: str,
+    title: str,
+    file_name: str,
+    phases: tuple[str, ...] = ("L1", "L2", "L3"),
+    dpi: int = 200,
+) -> dict[str, Any]:
+    """Generate a phase comparison bar chart from validated THD series.
+
+    The graph uses the arithmetic mean of each available phase-specific THD
+    time series. It does not introduce an external limit or fabricate missing
+    phases.
+    """
+    output_directory = Path(output_directory)
+    output_directory.mkdir(parents=True, exist_ok=True)
+
+    descriptors = dataset.find_parameters(parameter=parameter)
+    selected: list[tuple[str, Any, pd.Series]] = []
+
+    for descriptor in descriptors:
+        phase = getattr(descriptor, "phase", None)
+        if phase not in phases:
+            continue
+
+        parameter_id = getattr(descriptor, "parameter_id", None)
+        if not parameter_id:
+            continue
+
+        values = dataset.values.get(parameter_id)
+        if values is None:
+            continue
+
+        numeric = pd.to_numeric(values, errors="coerce")
+        valid = numeric.dropna()
+        if valid.empty:
+            continue
+
+        selected.append((str(phase), descriptor, numeric))
+
+    phase_data: dict[str, tuple[Any, pd.Series]] = {}
+    for phase, descriptor, numeric in selected:
+        phase_data[phase] = (descriptor, numeric)
+
+    available_phases = [
+        phase for phase in phases
+        if phase in phase_data
+    ]
+
+    if len(available_phases) < 2:
+        return {
+            "graph_id": graph_id,
+            "title": title,
+            "graph_type": "bar",
+            "y_axis_label": "THD (%)",
+            "file_name": file_name,
+            "status": "SKIPPED",
+            "notes": [
+                "At least two validated phase-specific THD series are required.",
+            ],
+        }
+
+    values = [
+        float(phase_data[phase][1].dropna().mean())
+        for phase in available_phases
+    ]
+
+    output_path = output_directory / file_name
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.bar(available_phases, values)
+    ax.set_title(title)
+    ax.set_xlabel("Phase")
+    ax.set_ylabel("THD (%)")
+    ax.grid(axis="y", alpha=0.25)
+    fig.tight_layout()
+    fig.savefig(output_path, dpi=dpi, bbox_inches="tight")
+    plt.close(fig)
+
+    source_references = []
+    for phase in available_phases:
+        descriptor, numeric = phase_data[phase]
+        source_references.append({
+            "phase": phase,
+            "parameter_id": str(getattr(descriptor, "parameter_id", "")),
+            "normalized_parameter": str(
+                getattr(descriptor, "normalized_parameter", "")
+            ),
+            "source_sheet": str(getattr(descriptor, "source_sheet", "")),
+            "source_column": str(getattr(descriptor, "source_column", "")),
+            "unit": getattr(descriptor, "unit", None),
+            "valid_sample_count": int(numeric.notna().sum()),
+        })
+
+    return {
+        "graph_id": graph_id,
+        "title": title,
+        "graph_type": "bar",
+        "y_axis_label": "THD (%)",
+        "file_name": file_name,
+        "status": "GENERATED",
+        "phases": available_phases,
+        "source_references": source_references,
+        "notes": [
+            "Bars represent the arithmetic mean of each available validated phase-specific THD time series.",
+            "Missing phase data is not fabricated.",
+            "No external compliance limit is shown.",
+        ],
+    }
+
+
 __all__ = [
     "MODULE_VERSION",
     "HarmonicGraphSeries",
@@ -649,4 +762,5 @@ __all__ = [
     "HarmonicGraphGenerationResult",
     "generate_individual_voltage_harmonic_spectrum",
     "generate_individual_current_harmonic_spectrum",
+    "generate_thd_phase_comparison_graph",
 ]
