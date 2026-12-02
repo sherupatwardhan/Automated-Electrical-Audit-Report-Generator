@@ -1,9 +1,21 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.styles import Font
 from .m1_report_data_model import M1ReportData
+
+def _excel_safe_value(value):
+    """Convert report metadata values into values accepted by openpyxl."""
+    if value is None:
+        return ""
+    if isinstance(value, (list, tuple, set)):
+        return "\\n".join(_excel_safe_value(item) for item in value)
+    if isinstance(value, dict):
+        return json.dumps(value, ensure_ascii=False, default=str)
+    return value
+
 
 def generate_summary_workbook(report_data: M1ReportData, output_path: str | Path) -> Path:
     path = Path(output_path)
@@ -43,7 +55,7 @@ def generate_summary_workbook(report_data: M1ReportData, output_path: str | Path
     wt = wb.create_sheet("Traceability")
     wt.append(["Artifact","Path / Reference"])
     for k,v in report_data.traceability.items():
-        wt.append([k,v])
+        wt.append([k, _excel_safe_value(v)])
     for c in wt[1]:
         c.font = Font(bold=True)
 

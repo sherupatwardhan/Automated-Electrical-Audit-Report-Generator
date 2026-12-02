@@ -20,6 +20,10 @@ from engine.normalized_data import (
 
 from engine.power_analysis import run_power_analysis
 from engine.power_analysis_qa import run_power_analysis_qa
+from engine.voltage_analysis import run_voltage_analysis
+from engine.current_analysis import run_current_analysis
+from engine.frequency_analysis import run_frequency_analysis
+from engine.basic_analysis_qa import run_basic_analysis_qa
 
 from engine.pf_analysis import run_pf_analysis
 from engine.pf_analysis_qa import run_pf_analysis_qa
@@ -32,6 +36,7 @@ from engine.harmonic_analysis_qa import run_harmonic_analysis_qa
 from engine.harmonic_graphs import (
     generate_individual_voltage_harmonic_spectrum,
     generate_individual_current_harmonic_spectrum,
+    generate_thd_phase_comparison_graph,
 )
 
 from engine.finding_engine import run_finding_engine
@@ -534,6 +539,81 @@ def main() -> None:
     print("  output\\m0_normalized_dataset.json")
 
     # ============================================================
+    # VOLTAGE / CURRENT / FREQUENCY ANALYSIS
+    # ============================================================
+
+    print()
+    print_separator("=")
+    print("VOLTAGE ANALYSIS")
+    print_separator("=")
+
+    voltage_analysis = run_voltage_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "voltage_analysis.json",
+    )
+
+    print()
+    print_separator("=")
+    print("CURRENT ANALYSIS")
+    print_separator("=")
+
+    current_analysis = run_current_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "current_analysis.json",
+    )
+
+    print()
+    print_separator("=")
+    print("FREQUENCY ANALYSIS")
+    print_separator("=")
+
+    frequency_analysis = run_frequency_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "frequency_analysis.json",
+    )
+
+    # ============================================================
+    # BASIC QA — VOLTAGE / CURRENT / FREQUENCY
+    # ============================================================
+
+    print()
+    print_separator("=")
+    print("VOLTAGE / CURRENT / FREQUENCY QA")
+    print_separator("=")
+
+    voltage_analysis_qa = run_basic_analysis_qa(
+        source_file=input_file,
+        analysis_file=output_dir / "voltage_analysis.json",
+        output_path=output_dir / "voltage_analysis_qa.json",
+        analysis_name="voltage_analysis",
+    )
+
+    current_analysis_qa = run_basic_analysis_qa(
+        source_file=input_file,
+        analysis_file=output_dir / "current_analysis.json",
+        output_path=output_dir / "current_analysis_qa.json",
+        analysis_name="current_analysis",
+    )
+
+    frequency_analysis_qa = run_basic_analysis_qa(
+        source_file=input_file,
+        analysis_file=output_dir / "frequency_analysis.json",
+        output_path=output_dir / "frequency_analysis_qa.json",
+        analysis_name="frequency_analysis",
+    )
+
+    for qa in (
+        voltage_analysis_qa,
+        current_analysis_qa,
+        frequency_analysis_qa,
+    ):
+        print(
+            f"  {qa['analysis_name']:<24} : "
+            f"{qa['status']} "
+            f"({qa['checks_passed']}/{qa['checks_total']})"
+        )
+
+    # ============================================================
     # POWER ANALYSIS
     # ============================================================
 
@@ -927,12 +1007,45 @@ def main() -> None:
     print("Individual harmonic graphs written to:")
     print(f"  {harmonic_graph_output.resolve()}")
 
+    voltage_thd_phase_graph = generate_thd_phase_comparison_graph(
+        dataset=normalized_dataset,
+        output_directory=harmonic_graph_output,
+        parameter="voltage_thd",
+        graph_id="voltage_thd_phase_comparison",
+        title="Voltage THD Phase Comparison",
+        file_name="voltage_thd_phase_comparison.png",
+    )
+
+    current_thd_phase_graph = generate_thd_phase_comparison_graph(
+        dataset=normalized_dataset,
+        output_directory=harmonic_graph_output,
+        parameter="current_thd",
+        graph_id="current_thd_phase_comparison",
+        title="Current THD Phase Comparison",
+        file_name="current_thd_phase_comparison.png",
+    )
+
+    print()
+    print("Harmonic THD phase comparison graphs:")
+    print(
+        f"  Voltage THD phase comparison : "
+        f"{voltage_thd_phase_graph.get('status')}"
+    )
+    print(
+        f"  Current THD phase comparison : "
+        f"{current_thd_phase_graph.get('status')}"
+    )
+
     harmonic_graphs_manifest = output_dir / "harmonic_graphs.json"
     with harmonic_graphs_manifest.open("w", encoding="utf-8") as handle:
         json.dump(
             {
                 "voltage": voltage_harmonic_graph.to_dict(),
                 "current": current_harmonic_graph.to_dict(),
+                "phase_comparison": [
+                    voltage_thd_phase_graph,
+                    current_thd_phase_graph,
+                ],
             },
             handle,
             indent=2,

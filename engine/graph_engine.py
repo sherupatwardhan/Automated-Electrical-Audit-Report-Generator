@@ -124,6 +124,55 @@ def _as_series(value: Any) -> Optional[pd.Series]:
         return None
 
 
+_POWER_GRAPH_REPORTING_UNITS = {
+    "active_power": "kW",
+    "reactive_power": "kVAR",
+    "apparent_power": "kVA",
+}
+
+_POWER_GRAPH_SOURCE_UNITS = {
+    "active_power": {"w", "kw"},
+    "reactive_power": {"var", "kvar"},
+    "apparent_power": {"va", "kva"},
+}
+
+_POWER_GRAPH_CONVERSION_FACTORS = {
+    "active_power": {"w": 0.001, "kw": 1.0},
+    "reactive_power": {"var": 0.001, "kvar": 1.0},
+    "apparent_power": {"va": 0.001, "kva": 1.0},
+}
+
+
+def _convert_power_series_for_graph(
+    parameter: str,
+    record: GraphSeries,
+    series: pd.Series,
+) -> tuple[pd.Series, str]:
+    """Convert validated power values to the graph reporting unit.
+
+    The normalized dataset retains the source measurement unit. Power
+    analysis/reporting uses kW/kVAR/kVA, so the graph layer must perform the
+    same explicit unit conversion before plotting. Conversion is performed
+    only when the source unit is explicitly recognized.
+    """
+    quantity = str(parameter).strip().lower()
+    if quantity not in _POWER_GRAPH_REPORTING_UNITS:
+        return series, str(record.unit or "")
+
+    source_unit = str(record.unit or "").strip().lower()
+    if source_unit not in _POWER_GRAPH_SOURCE_UNITS[quantity]:
+        raise ValueError(
+            f"Unsupported source unit '{record.unit}' for {quantity} graph. "
+            "Power graph conversion requires an explicitly recognized unit."
+        )
+
+    factor = _POWER_GRAPH_CONVERSION_FACTORS[quantity][source_unit]
+    converted = pd.to_numeric(series, errors="coerce") * factor
+    reporting_unit = _POWER_GRAPH_REPORTING_UNITS[quantity]
+    record.unit = reporting_unit
+    return converted, reporting_unit
+
+
 def _descriptor_matches(
     dataset: Any,
     parameter: str,
@@ -369,10 +418,28 @@ def _generate_one(
             "reason": f"No validated data available for {parameter}.",
         }
 
+    # Convert power values explicitly from the validated source unit to
+    # the reporting unit used by the graph axis. Voltage/current/frequency
+    # graphs retain their validated source values.
+    plot_series: list[tuple[GraphSeries, pd.Series]] = []
+    try:
+        for record, series in series_list:
+            converted_series, _ = _convert_power_series_for_graph(
+                parameter,
+                record,
+                series,
+            )
+            plot_series.append((record, converted_series))
+    except ValueError as exc:
+        return None, {
+            "graph_id": graph_id,
+            "reason": str(exc),
+        }
+
     output_path = output_dir / file_name
 
     _, error, _ = _plot_series(
-        series_list,
+        plot_series,
         title,
         y_axis_label,
         output_path,
