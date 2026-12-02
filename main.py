@@ -36,6 +36,7 @@ from engine.harmonic_analysis_qa import run_harmonic_analysis_qa
 from engine.harmonic_graphs import (
     generate_individual_voltage_harmonic_spectrum,
     generate_individual_current_harmonic_spectrum,
+    generate_thd_phase_comparison_graph,
 )
 
 from engine.finding_engine import run_finding_engine
@@ -1006,12 +1007,45 @@ def main() -> None:
     print("Individual harmonic graphs written to:")
     print(f"  {harmonic_graph_output.resolve()}")
 
+    voltage_thd_phase_graph = generate_thd_phase_comparison_graph(
+        dataset=normalized_dataset,
+        output_directory=harmonic_graph_output,
+        parameter="voltage_thd",
+        graph_id="voltage_thd_phase_comparison",
+        title="Voltage THD Phase Comparison",
+        file_name="voltage_thd_phase_comparison.png",
+    )
+
+    current_thd_phase_graph = generate_thd_phase_comparison_graph(
+        dataset=normalized_dataset,
+        output_directory=harmonic_graph_output,
+        parameter="current_thd",
+        graph_id="current_thd_phase_comparison",
+        title="Current THD Phase Comparison",
+        file_name="current_thd_phase_comparison.png",
+    )
+
+    print()
+    print("Harmonic THD phase comparison graphs:")
+    print(
+        f"  Voltage THD phase comparison : "
+        f"{voltage_thd_phase_graph.get('status')}"
+    )
+    print(
+        f"  Current THD phase comparison : "
+        f"{current_thd_phase_graph.get('status')}"
+    )
+
     harmonic_graphs_manifest = output_dir / "harmonic_graphs.json"
     with harmonic_graphs_manifest.open("w", encoding="utf-8") as handle:
         json.dump(
             {
                 "voltage": voltage_harmonic_graph.to_dict(),
                 "current": current_harmonic_graph.to_dict(),
+                "phase_comparison": [
+                    voltage_thd_phase_graph,
+                    current_thd_phase_graph,
+                ],
             },
             handle,
             indent=2,
