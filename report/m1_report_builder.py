@@ -110,6 +110,8 @@ def _graphs(output_dir: Path) -> list[GraphReference]:
 
     def walk_manifest(node: Any) -> None:
         if isinstance(node, dict):
+            if node.get("graph_id") and node.get("file_name"):
+                add_graph(node)
             if isinstance(node.get("generated_graphs"), list):
                 for item in node["generated_graphs"]:
                     if isinstance(item, dict):
