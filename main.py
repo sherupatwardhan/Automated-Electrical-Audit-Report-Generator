@@ -36,6 +36,14 @@ from engine.harmonic_graphs import (
 
 from engine.finding_engine import run_finding_engine
 from engine.finding_engine_qa import run_finding_engine_qa
+from engine.graph_engine import run_graph_generation
+
+from report import (
+    build_m1_report_data,
+    generate_word_report,
+    generate_summary_workbook,
+    run_report_qa,
+)
 
 def print_separator(
     char: str = "=",
@@ -1005,14 +1013,127 @@ def main() -> None:
     print("QA report written to:")
     print("  output\\finding_engine_qa.json")
 
+    # ============================================================
+    # M1 — GENERAL ENGINEERING GRAPHS
+    # ============================================================
+
+    print()
+    print_separator("-")
+    print("GENERAL M1 ENGINEERING GRAPHS")
+    print_separator("-")
+
+    graph_result = run_graph_generation(
+        dataset=normalized_dataset,
+        output_path=output_dir / "graphs",
+    )
+
+    print()
+    print(f"Graph generation status : {graph_result.overall_status}")
+    print(f"Graphs generated        : {graph_result.graph_count}")
+    print(f"Graphs skipped          : {len(graph_result.skipped_graphs)}")
+    print("Graph manifest written to:")
+    print("  output\\graphs\\graph_manifest.json")
+
+    # ============================================================
+    # M1 — REPORT DATA PACKAGE
+    # ============================================================
+
+    print()
+    print_separator("-")
+    print("M1 REPORT DATA PACKAGE")
+    print_separator("-")
+
+    report_data = build_m1_report_data(
+        output_dir=output_dir,
+        source_file=input_file,
+    )
+
+    report_data_path = output_dir / "m1_report_data.json"
+    report_data.save_json(report_data_path)
+
+    print(f"Report data status      : {report_data.overall_status}")
+    print(f"Findings included       : {len(report_data.findings)}")
+    print(f"Graphs included         : {len(report_data.graph_manifest)}")
+    print("Report data written to:")
+    print(f"  {report_data_path}")
+
+    # ============================================================
+    # M1 — WORD REPORT
+    # ============================================================
+
+    print()
+    print_separator("-")
+    print("M1 POWER QUALITY WORD REPORT")
+    print_separator("-")
+
+    word_report_path = output_dir / "M1_Power_Quality_Report.docx"
+    generate_word_report(
+        report_data=report_data,
+        output_path=word_report_path,
+    )
+
+    print("Word report written to:")
+    print(f"  {word_report_path}")
+
+    # ============================================================
+    # M1 — ANALYSIS SUMMARY WORKBOOK
+    # ============================================================
+
+    print()
+    print_separator("-")
+    print("M1 ANALYSIS SUMMARY WORKBOOK")
+    print_separator("-")
+
+    summary_workbook_path = output_dir / "M1_Analysis_Summary.xlsx"
+    generate_summary_workbook(
+        report_data=report_data,
+        output_path=summary_workbook_path,
+    )
+
+    print("Analysis summary workbook written to:")
+    print(f"  {summary_workbook_path}")
+
+    # ============================================================
+    # M1 — REPORT QA
+    # ============================================================
+
+    print()
+    print_separator("-")
+    print("M1 REPORT QA")
+    print_separator("-")
+
+    report_qa = run_report_qa(
+        report_data=report_data,
+        word_path=word_report_path,
+        xlsx_path=summary_workbook_path,
+    )
+
+    report_qa_path = output_dir / "m1_report_qa.json"
+    report_qa_path.write_text(
+        json.dumps(report_qa, indent=2, ensure_ascii=False),
+        encoding="utf-8",
+    )
+
+    print(f"Report QA result         : {report_qa['overall_status']}")
+    print(f"Checks passed            : {report_qa['checks_passed']}/{report_qa['checks_total']}")
+    print("Report QA written to:")
+    print(f"  {report_qa_path}")
+
     # --------------------------------------------------------------
     # COMPLETION
     # --------------------------------------------------------------
 
     print()
     print_separator("=")
-    print("M0 WORKBOOK DISCOVERY + M1 CORE ANALYSIS COMPLETE")
+    print("M1 POWER QUALITY ANALYSIS + REPORT GENERATION COMPLETE")
     print_separator("=")
+
+    print()
+    print("Primary outputs:")
+    print(f"  Word report     : {word_report_path}")
+    print(f"  Summary workbook: {summary_workbook_path}")
+    print(f"  Report data     : {report_data_path}")
+    print(f"  Report QA       : {report_qa_path}")
 
 
 if __name__ == "__main__":
