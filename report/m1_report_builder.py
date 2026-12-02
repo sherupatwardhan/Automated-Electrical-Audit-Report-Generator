@@ -596,9 +596,9 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
         ))
 
     qa_files = [
-        ("voltage_analysis", "voltage_analysis.json"),
-        ("current_analysis", "current_analysis.json"),
-        ("frequency_analysis", "frequency_analysis.json"),
+        ("voltage_analysis_qa", "voltage_analysis_qa.json"),
+        ("current_analysis_qa", "current_analysis_qa.json"),
+        ("frequency_analysis_qa", "frequency_analysis_qa.json"),
         ("power_analysis_qa", "power_analysis_qa.json"),
         ("pf_analysis_qa", "pf_analysis_qa.json"),
         ("pq_relationship_analysis_qa", "pq_relationship_analysis_qa.json"),
