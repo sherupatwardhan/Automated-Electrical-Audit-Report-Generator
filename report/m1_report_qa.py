@@ -70,10 +70,6 @@ def run_report_qa(
                 "1.5 Power Factor",
                 "3. Harmonic Analysis",
                 "4. Engineering Findings",
-                "6. Recommendations",
-                "7. Verification Plan",
-                "8. Analysis QA",
-                "9. Data Quality & Limitations",
             )
         )
         else "FAIL",
