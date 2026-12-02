@@ -20,6 +20,9 @@ from engine.normalized_data import (
 
 from engine.power_analysis import run_power_analysis
 from engine.power_analysis_qa import run_power_analysis_qa
+from engine.voltage_analysis import run_voltage_analysis
+from engine.current_analysis import run_current_analysis
+from engine.frequency_analysis import run_frequency_analysis
 
 from engine.pf_analysis import run_pf_analysis
 from engine.pf_analysis_qa import run_pf_analysis_qa
@@ -532,6 +535,40 @@ def main() -> None:
     print()
     print("Normalized dataset metadata written to:")
     print("  output\\m0_normalized_dataset.json")
+
+    # ============================================================
+    # VOLTAGE / CURRENT / FREQUENCY ANALYSIS
+    # ============================================================
+
+    print()
+    print_separator("=")
+    print("VOLTAGE ANALYSIS")
+    print_separator("=")
+
+    voltage_analysis = run_voltage_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "voltage_analysis.json",
+    )
+
+    print()
+    print_separator("=")
+    print("CURRENT ANALYSIS")
+    print_separator("=")
+
+    current_analysis = run_current_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "current_analysis.json",
+    )
+
+    print()
+    print_separator("=")
+    print("FREQUENCY ANALYSIS")
+    print_separator("=")
+
+    frequency_analysis = run_frequency_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "frequency_analysis.json",
+    )
 
     # ============================================================
     # POWER ANALYSIS
