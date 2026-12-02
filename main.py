@@ -927,6 +927,22 @@ def main() -> None:
     print("Individual harmonic graphs written to:")
     print(f"  {harmonic_graph_output.resolve()}")
 
+    harmonic_graphs_manifest = output_dir / "harmonic_graphs.json"
+    with harmonic_graphs_manifest.open("w", encoding="utf-8") as handle:
+        json.dump(
+            {
+                "voltage": voltage_harmonic_graph.to_dict(),
+                "current": current_harmonic_graph.to_dict(),
+            },
+            handle,
+            indent=2,
+            ensure_ascii=False,
+            default=str,
+        )
+
+    print("Harmonic graph manifest written to:")
+    print(f"  {harmonic_graphs_manifest}")
+
     # ============================================================
     # ENGINEERING FINDING ENGINE
     # ============================================================
