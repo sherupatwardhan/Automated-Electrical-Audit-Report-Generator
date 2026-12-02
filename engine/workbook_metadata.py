@@ -97,6 +97,14 @@ def extract_workbook_metadata(source_file: str | Path) -> dict[str, Any]:
             all_rows,
             ("Aggregation", "Recording interval", "Sampling interval"),
         ),
+        "configured_start_time": _find_value(
+            all_rows,
+            ("Start time", "Start Time", "Recording start", "Measurement start"),
+        ),
+        "configured_end_time": _find_value(
+            all_rows,
+            ("End time", "End Time", "Recording end", "Measurement end"),
+        ),
         "source_sheets": list(rows_by_sheet.keys()),
     }
 
