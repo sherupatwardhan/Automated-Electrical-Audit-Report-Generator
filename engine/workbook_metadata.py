@@ -71,7 +71,7 @@ def extract_workbook_metadata(source_file: str | Path) -> dict[str, Any]:
     metadata = {
         "instrument_model": _find_inline(
             all_rows,
-            (r"\\bModel\\s+(.+)",),
+            (r"\bModel\s+(.+)",),
         ),
         "instrument_serial": _find_value(
             all_rows,
@@ -79,11 +79,11 @@ def extract_workbook_metadata(source_file: str | Path) -> dict[str, Any]:
         ),
         "hardware": _find_inline(
             all_rows,
-            (r"\\bHardware\\s+Rev\\s+(.+)", r"\\bHardware\\s+(.+)"),
+            (r"\bHardware\s+Rev\s+(.+)", r"\bHardware\s+(.+)"),
         ),
         "firmware": _find_inline(
             all_rows,
-            (r"\\bFirmware\\s+(.+)",),
+            (r"\bFirmware\s+(.+)",),
         ),
         "electrical_configuration": _find_value(
             all_rows,
