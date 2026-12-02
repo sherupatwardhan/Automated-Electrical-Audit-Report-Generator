@@ -23,6 +23,7 @@ from engine.power_analysis_qa import run_power_analysis_qa
 from engine.voltage_analysis import run_voltage_analysis
 from engine.current_analysis import run_current_analysis
 from engine.frequency_analysis import run_frequency_analysis
+from engine.basic_analysis_qa import run_basic_analysis_qa
 
 from engine.pf_analysis import run_pf_analysis
 from engine.pf_analysis_qa import run_pf_analysis_qa
@@ -569,6 +570,47 @@ def main() -> None:
         dataset=normalized_dataset,
         output_path=output_dir / "frequency_analysis.json",
     )
+
+    # ============================================================
+    # BASIC QA — VOLTAGE / CURRENT / FREQUENCY
+    # ============================================================
+
+    print()
+    print_separator("=")
+    print("VOLTAGE / CURRENT / FREQUENCY QA")
+    print_separator("=")
+
+    voltage_analysis_qa = run_basic_analysis_qa(
+        source_file=input_file,
+        analysis_file=output_dir / "voltage_analysis.json",
+        output_path=output_dir / "voltage_analysis_qa.json",
+        analysis_name="voltage_analysis",
+    )
+
+    current_analysis_qa = run_basic_analysis_qa(
+        source_file=input_file,
+        analysis_file=output_dir / "current_analysis.json",
+        output_path=output_dir / "current_analysis_qa.json",
+        analysis_name="current_analysis",
+    )
+
+    frequency_analysis_qa = run_basic_analysis_qa(
+        source_file=input_file,
+        analysis_file=output_dir / "frequency_analysis.json",
+        output_path=output_dir / "frequency_analysis_qa.json",
+        analysis_name="frequency_analysis",
+    )
+
+    for qa in (
+        voltage_analysis_qa,
+        current_analysis_qa,
+        frequency_analysis_qa,
+    ):
+        print(
+            f"  {qa['analysis_name']:<24} : "
+            f"{qa['status']} "
+            f"({qa['checks_passed']}/{qa['checks_total']})"
+        )
 
     # ============================================================
     # POWER ANALYSIS
