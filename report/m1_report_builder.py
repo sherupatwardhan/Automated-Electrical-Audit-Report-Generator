@@ -87,44 +87,51 @@ def _qa(name: str, data: Any) -> QAStatus:
 
 def _graphs(output_dir: Path) -> list[GraphReference]:
     refs: list[GraphReference] = []
+    seen: set[str] = set()
 
-    manifest = _load(output_dir / "graphs" / "graph_manifest.json")
-    if isinstance(manifest, dict):
-        for item in manifest.get("generated_graphs", []):
-            filename = item.get("file_name")
-            if not filename:
-                continue
-            path = output_dir / "graphs" / filename
-            if path.exists() and path.stat().st_size:
-                refs.append(
-                    GraphReference(
-                        graph_id=str(item.get("graph_id", filename)),
-                        title=str(item.get("title", filename)),
-                        file_name=filename,
-                        path=str(path),
-                        status="GENERATED",
-                        notes=list(item.get("notes", [])),
-                    )
+    def add_graph(item: dict[str, Any]) -> None:
+        filename = item.get("file_name")
+        graph_id = item.get("graph_id")
+        if not filename or not graph_id or graph_id in seen:
+            return
+        path = output_dir / "graphs" / str(filename)
+        if path.exists() and path.stat().st_size:
+            refs.append(
+                GraphReference(
+                    graph_id=str(graph_id),
+                    title=str(item.get("title", filename)),
+                    file_name=str(filename),
+                    path=str(path),
+                    status="GENERATED",
+                    notes=list(item.get("notes", [])),
                 )
+            )
+            seen.add(str(graph_id))
 
-    hmanifest = _load(output_dir / "harmonic_graphs.json")
-    if isinstance(hmanifest, dict):
-        seen = {g.file_name for g in refs}
-        for item in hmanifest.get("generated_graphs", []):
-            filename = item.get("file_name")
-            if filename and filename not in seen:
-                path = output_dir / "graphs" / filename
-                if path.exists() and path.stat().st_size:
-                    refs.append(
-                        GraphReference(
-                            graph_id=str(item.get("graph_id", filename)),
-                            title=str(item.get("title", filename)),
-                            file_name=filename,
-                            path=str(path),
-                            status="GENERATED",
-                            notes=list(item.get("notes", [])),
-                        )
-                    )
+    def walk_manifest(node: Any) -> None:
+        if isinstance(node, dict):
+            if isinstance(node.get("generated_graphs"), list):
+                for item in node["generated_graphs"]:
+                    if isinstance(item, dict):
+                        add_graph(item)
+            # Some manifests group generated graphs under named keys
+            # (for example voltage/current/phase_comparison).
+            for key, value in node.items():
+                if key == "generated_graphs":
+                    continue
+                walk_manifest(value)
+        elif isinstance(node, list):
+            for item in node:
+                walk_manifest(item)
+
+    for manifest_path in (
+        output_dir / "graphs" / "graph_manifest.json",
+        output_dir / "harmonic_graphs.json",
+    ):
+        manifest = _load(manifest_path)
+        if manifest is not None:
+            walk_manifest(manifest)
+
     return refs
 
 
@@ -144,6 +151,7 @@ def _stat_table(
     series_key: str = "series_results",
     columns: list[tuple[str, str]],
     row_label: str = "Series",
+    include_descriptor_columns: bool = False,
 ) -> MetricTable | None:
     if not data:
         return None
@@ -157,6 +165,12 @@ def _stat_table(
             label = item.get("source_column") or label
 
         row = [str(label)]
+        if include_descriptor_columns:
+            row.extend([
+                str(item.get("connection") or ""),
+                str(item.get("measurement") or ""),
+                str(item.get("statistic") or ""),
+            ])
         include = True
         for key, _ in columns:
             value = item.get(key)
@@ -172,7 +186,15 @@ def _stat_table(
     return MetricTable(
         table_id=title.lower().replace(" ", "_").replace("-", "_"),
         title=title,
-        columns=[row_label] + [label for _, label in columns],
+        columns=(
+            [row_label]
+            + (
+                ["Connection", "Measurement", "Statistic"]
+                if include_descriptor_columns
+                else []
+            )
+            + [label for _, label in columns]
+        ),
         rows=rows,
         notes=["Values are calculated from validated analysis artifacts; unavailable values are not fabricated."],
     )
@@ -352,13 +374,46 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
     sampling = None
 
     if isinstance(validation, list):
-        valid_items = [x for x in validation if x.get("first_timestamp")]
+        structure_by_sheet = {
+            str(item.get("sheet_name")): str(item.get("classification", ""))
+            for item in structure
+            if isinstance(item, dict) and item.get("sheet_name")
+        }
+
+        # The report measurement period is based on the validated primary
+        # measurement-timeseries data, not ancillary energy/harmonic sheets.
+        primary_items = [
+            item
+            for item in validation
+            if structure_by_sheet.get(str(item.get("sheet_name")))
+            == "measurement_timeseries"
+            and item.get("first_timestamp")
+            and item.get("last_timestamp")
+        ]
+        valid_items = primary_items or [
+            item
+            for item in validation
+            if item.get("first_timestamp") and item.get("last_timestamp")
+        ]
+
         if valid_items:
-            measurement_start = min(str(x["first_timestamp"]) for x in valid_items)
-            measurement_end = max(str(x["last_timestamp"]) for x in valid_items if x.get("last_timestamp"))
-            sampling_values = [x.get("median_sampling_seconds") for x in valid_items if x.get("median_sampling_seconds") is not None]
+            measurement_start = min(
+                str(item["first_timestamp"])
+                for item in valid_items
+            )
+            measurement_end = max(
+                str(item["last_timestamp"])
+                for item in valid_items
+            )
+            sampling_values = [
+                item.get("median_sampling_seconds")
+                for item in valid_items
+                if item.get("median_sampling_seconds") is not None
+            ]
             if sampling_values:
-                sampling = float(sorted(sampling_values)[len(sampling_values) // 2])
+                sampling = float(
+                    sorted(sampling_values)[len(sampling_values) // 2]
+                )
 
     findings = _findings(findings_json)
     graphs = _graphs(output_dir)
@@ -378,6 +433,7 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
                 ("mean", "Mean (V)"),
                 ("maximum", "Maximum (V)"),
             ],
+            include_descriptor_columns=True,
         )] if t],
         graphs=_graph_ids(graphs, "voltage_phase_neutral", "voltage_phase_phase"),
         available=bool(voltage),
@@ -396,6 +452,7 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
                 ("mean", "Mean (A)"),
                 ("maximum", "Maximum (A)"),
             ],
+            include_descriptor_columns=True,
         )] if t],
         graphs=_graph_ids(graphs, "current"),
         available=bool(current),
@@ -561,6 +618,15 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
         "Unavailable measurements are not fabricated; sections are omitted or explicitly marked unavailable.",
     ]
 
+    configured_end = metadata.get("configured_end_time")
+    if configured_end and measurement_end and str(configured_end) != str(measurement_end):
+        limitations.append(
+            "The analyser metadata contains a configured end time "
+            f"({configured_end}) that differs from the last validated primary "
+            f"measurement sample ({measurement_end}). The validated sample "
+            "timestamp is used for the report measurement period."
+        )
+
     report = M1ReportData(
         module=MODULE_NAME,
         module_version=MODULE_VERSION,
@@ -615,6 +681,8 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
             ],
             "finding_source": "finding_engine.json",
             "graph_manifest": "graphs/graph_manifest.json",
+            "validated_measurement_period_basis": "primary measurement_timeseries validation artifact(s)",
+            "configured_end_time": metadata.get("configured_end_time"),
         },
         source_references=[
             SourceReference(artifact="source_workbook", path=str(source_file))
