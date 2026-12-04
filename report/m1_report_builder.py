@@ -168,7 +168,11 @@ def _stat_table(
 
         row = [str(label)]
         if include_descriptor_columns:
+            # Preserve the analyser's original column label in the report.
+            # This makes RMS, 1/2-cycle MIN and 1/2-cycle MAX channels
+            # distinguishable even if a normalized descriptor is incomplete.
             row.extend([
+                str(item.get("source_column") or ""),
                 str(item.get("connection") or ""),
                 str(item.get("measurement") or ""),
                 str(item.get("statistic") or ""),
@@ -191,7 +195,7 @@ def _stat_table(
         columns=(
             [row_label]
             + (
-                ["Connection", "Measurement", "Statistic"]
+                ["Source Parameter (analyser column)", "Connection", "Measurement", "Statistic"]
                 if include_descriptor_columns
                 else []
             )
