@@ -56,7 +56,7 @@ import pandas as pd
 
 
 MODULE_NAME = "graph_engine"
-MODULE_VERSION = "1.0.0"
+MODULE_VERSION = "1.1.0"
 
 
 @dataclass
@@ -87,6 +87,7 @@ class GraphRecord:
     sample_count: int
     status: str
     notes: list[str]
+    timestamp_alignment: dict[str, Any]
 
 
 @dataclass
@@ -158,36 +159,22 @@ def _get_series(
     statistic = getattr(descriptor, "statistic", None)
     unit = getattr(descriptor, "unit", None)
 
-    if hasattr(dataset, "get_series"):
-        try:
-            return _as_series(
-                dataset.get_series(
-                    parameter=parameter,
-                    phase=phase,
-                    connection=connection,
-                    measurement=measurement,
-                    statistic=statistic,
-                    unit=unit,
-                )
-            )
-        except TypeError:
-            return _as_series(
-                dataset.get_series(
-                    parameter,
-                    phase=phase,
-                    connection=connection,
-                    measurement=measurement,
-                    statistic=statistic,
-                )
-            )
-        except Exception:
-            return None
-
+    # Resolve by the descriptor's unique parameter_id first. Calling
+    # get_series() with only electrical attributes can be ambiguous when
+    # several source sheets contain the same phase/parameter.
     values = getattr(dataset, "values", {})
     parameter_id = getattr(descriptor, "parameter_id", None)
     if parameter_id in values:
         return _as_series(values[parameter_id])
 
+    if hasattr(dataset, "get_series"):
+        try:
+            return _as_series(dataset.get_series(
+                parameter=parameter, phase=phase, connection=connection,
+                measurement=measurement, statistic=statistic, unit=unit,
+            ))
+        except Exception:
+            return None
     return None
 
 
@@ -386,10 +373,27 @@ def _generate_one(
 
     records = [item[0] for item in series_list]
 
+    # Validate timestamp coverage before combining series on one chart.
+    # Different timestamp sets are retained as-is (no interpolation or
+    # fabricated samples); the manifest explicitly records their alignment.
+    timestamp_sets = []
     timestamps = []
     for _, series in series_list:
-        index = pd.to_datetime(series.index, errors="coerce")
-        timestamps.extend(index[~index.isna()].tolist())
+        parsed = pd.DatetimeIndex(pd.to_datetime(series.index, errors="coerce"))
+        parsed = parsed[~parsed.isna()]
+        timestamp_sets.append(set(parsed))
+        timestamps.extend(parsed.tolist())
+
+    union = set().union(*timestamp_sets) if timestamp_sets else set()
+    intersection = set.intersection(*timestamp_sets) if timestamp_sets else set()
+    alignment = {
+        "series_count": len(timestamp_sets),
+        "union_timestamp_count": len(union),
+        "common_timestamp_count": len(intersection),
+        "fully_aligned": bool(timestamp_sets) and all(s == timestamp_sets[0] for s in timestamp_sets),
+        "per_series_timestamp_counts": [len(s) for s in timestamp_sets],
+        "note": "Series are plotted at their own validated timestamps; no resampling or interpolation is applied.",
+    }
 
     start = min(timestamps).isoformat() if timestamps else None
     end = max(timestamps).isoformat() if timestamps else None
@@ -403,9 +407,10 @@ def _generate_one(
         series=records,
         timestamp_start=start,
         timestamp_end=end,
-        sample_count=max(len(s) for _, s in series_list),
+        sample_count=sum(record.valid_sample_count for record, _ in series_list),
         status="generated",
-        notes=notes or [],
+        notes=(notes or []) + ([] if alignment["fully_aligned"] else ["Timestamp sets differ between plotted series; see timestamp_alignment in manifest."]),
+        timestamp_alignment=alignment,
     )
 
     return graph, None
