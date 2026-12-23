@@ -56,7 +56,7 @@ import pandas as pd
 
 
 MODULE_NAME = "graph_engine"
-MODULE_VERSION = "1.1.0"
+MODULE_VERSION = "1.2.0"
 
 
 @dataclass
@@ -68,6 +68,7 @@ class GraphSeries:
     connection: Optional[str]
     measurement: Optional[str]
     unit: Optional[str]
+    plotted_unit: Optional[str]
     source_sheet: str
     source_column: str
     valid_sample_count: int
@@ -195,9 +196,22 @@ def _label(descriptor: Any) -> str:
     return "Total"
 
 
+def _power_unit_conversion(parameter: str, source_unit: Optional[str]) -> tuple[float, Optional[str]]:
+    unit = (source_unit or "").strip().lower().replace(" ", "")
+    mapping = {
+        "active_power": {"w": (0.001, "kW"), "kw": (1.0, "kW")},
+        "reactive_power": {"var": (0.001, "kVAR"), "kvar": (1.0, "kVAR")},
+        "apparent_power": {"va": (0.001, "kVA"), "kva": (1.0, "kVA")},
+    }
+    if parameter not in mapping:
+        return 1.0, source_unit
+    return mapping[parameter].get(unit, (float("nan"), None))
+
+
 def _series_record(
     descriptor: Any,
     series: pd.Series,
+    plotted_unit: Optional[str] = None,
 ) -> GraphSeries:
     numeric = pd.to_numeric(series, errors="coerce")
 
@@ -211,6 +225,7 @@ def _series_record(
         connection=getattr(descriptor, "connection", None),
         measurement=getattr(descriptor, "measurement", None),
         unit=getattr(descriptor, "unit", None),
+        plotted_unit=plotted_unit or getattr(descriptor, "unit", None),
         source_sheet=str(getattr(descriptor, "source_sheet", "")),
         source_column=str(getattr(descriptor, "source_column", "")),
         valid_sample_count=int(numeric.notna().sum()),
@@ -223,6 +238,8 @@ def _plot_series(
     title: str,
     y_axis_label: str,
     output_path: Path,
+    parameter: str,
+    power_factor_axis: bool = False,
 ) -> tuple[Optional[str], Optional[str], int]:
     if not series_list:
         return None, "No valid series supplied.", 0
@@ -233,6 +250,11 @@ def _plot_series(
 
     for record, series in series_list:
         values = pd.to_numeric(series, errors="coerce")
+        factor, _ = _power_unit_conversion(parameter, record.unit)
+        if math.isnan(factor):
+            plt.close()
+            return None, f"Unsupported or missing source unit {record.unit!r} for {parameter}.", 0
+        values = values * factor
         values = values.dropna()
 
         if values.empty:
@@ -258,6 +280,8 @@ def _plot_series(
     plt.title(title)
     plt.xlabel("Time")
     plt.ylabel(y_axis_label)
+    if power_factor_axis:
+        plt.ylim(0, 1)
     plt.grid(True, alpha=0.25)
     plt.legend(loc="best")
     plt.tight_layout()
@@ -320,7 +344,7 @@ def _build_group(
     candidates.sort(key=sort_key)
 
     for descriptor, series in candidates:
-        selected.append((_series_record(descriptor, series), series))
+        selected.append((_series_record(descriptor, series, _power_unit_conversion(parameter, getattr(descriptor, "unit", None))[1]), series))
 
     return selected
 
@@ -339,6 +363,7 @@ def _generate_one(
     measurement: Optional[str] = None,
     include_total: bool = False,
     notes: Optional[list[str]] = None,
+    power_factor_axis: bool = False,
 ) -> tuple[Optional[GraphRecord], Optional[dict[str, Any]]]:
 
     series_list = _build_group(
@@ -363,6 +388,8 @@ def _generate_one(
         title,
         y_axis_label,
         output_path,
+        parameter,
+        power_factor_axis=power_factor_axis,
     )
 
     if error:
@@ -509,7 +536,8 @@ def run_graph_generation(
             file_name="power_factor.png",
             phases=["L1", "L2", "L3"],
             include_total=True,
-            notes=["Measured power-factor series only."],
+            power_factor_axis=True,
+            notes=["Measured power-factor series only; vertical axis fixed at 0 to 1."],
         ),
         dict(
             graph_id="displacement_power_factor",
@@ -519,7 +547,8 @@ def run_graph_generation(
             file_name="displacement_power_factor.png",
             phases=["L1", "L2", "L3"],
             include_total=True,
-            notes=["Measured displacement-power-factor series only."],
+            power_factor_axis=True,
+            notes=["Measured displacement-power-factor series only; vertical axis fixed at 0 to 1."],
         ),
         dict(
             graph_id="tan_phi",
@@ -532,12 +561,23 @@ def run_graph_generation(
             notes=["Measured Tan Phi series only."],
         ),
         dict(
-            graph_id="voltage_thd",
+            graph_id="voltage_thd_phase_neutral",
             parameter="voltage_thd",
-            title="Voltage THD Trend",
+            title="Phase-to-Neutral Voltage THD Trend",
             y_axis_label="THD (%)",
-            file_name="voltage_thd.png",
-            notes=["Only validated voltage THD series available in the normalized dataset are included."],
+            file_name="voltage_thd_phase_neutral.png",
+            connection="phase-neutral",
+            phases=["L1", "L2", "L3"],
+            notes=["Only validated phase-to-neutral voltage THD series are included."],
+        ),
+        dict(
+            graph_id="voltage_thd_phase_phase",
+            parameter="voltage_thd",
+            title="Phase-to-Phase Voltage THD Trend",
+            y_axis_label="THD (%)",
+            file_name="voltage_thd_phase_phase.png",
+            connection="phase-phase",
+            notes=["Only validated phase-to-phase voltage THD series are included."],
         ),
         dict(
             graph_id="current_thd",
@@ -569,6 +609,7 @@ def run_graph_generation(
             measurement=spec.get("measurement"),
             include_total=spec.get("include_total", False),
             notes=spec.get("notes"),
+            power_factor_axis=spec.get("power_factor_axis", False),
         )
 
         if graph is not None:
