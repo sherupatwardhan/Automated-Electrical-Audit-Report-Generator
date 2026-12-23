@@ -30,7 +30,7 @@ import pandas as pd
 
 
 MODULE_NAME = "graph_engine_qa"
-MODULE_VERSION = "1.1.0"
+MODULE_VERSION = "1.2.0"
 
 
 @dataclass
@@ -192,6 +192,17 @@ def run_graph_engine_qa(
                 )
 
         for series in graph.get("series", []):
+            source_unit = (series.get("unit") or "").strip().lower().replace(" ", "")
+            plotted_unit = series.get("plotted_unit")
+            parameter = str(series.get("normalized_parameter", ""))
+            expected_units = {
+                "active_power": {"w": "kW", "kw": "kW"},
+                "reactive_power": {"var": "kVAR", "kvar": "kVAR"},
+                "apparent_power": {"va": "kVA", "kva": "kVA"},
+            }
+            if parameter in expected_units and expected_units[parameter].get(source_unit) != plotted_unit:
+                graph_errors.append(f"Invalid plotting-unit metadata for {parameter}: source={source_unit!r}, plotted={plotted_unit!r}")
+
             source_sheet = str(series.get("source_sheet", ""))
             source_column = str(series.get("source_column", ""))
 
@@ -251,6 +262,12 @@ def run_graph_engine_qa(
                 warnings=graph_warnings,
             )
         )
+
+    for graph in graphs:
+        if str(graph.get("graph_id", "")).startswith("voltage_thd"):
+            connections = {s.get("connection") for s in graph.get("series", [])}
+            if len(connections) > 1:
+                errors.append(f"Voltage THD graph {graph.get('graph_id')} mixes connection types.")
 
     passed = sum(item.status == "PASS" for item in results)
     warnings_count = sum(item.status == "WARNING" for item in results)
