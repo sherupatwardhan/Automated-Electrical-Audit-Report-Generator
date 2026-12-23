@@ -13,7 +13,7 @@ from .recommendation_engine import build_recommendations
 from .verification_engine import build_verification_actions
 
 MODULE_NAME = "m1_report_builder"
-MODULE_VERSION = "1.2.0"
+MODULE_VERSION = "1.3.0"
 
 def _load(path: Path) -> Any:
     if not path.exists():
@@ -97,24 +97,55 @@ def _graphs(output_dir: Path) -> list[GraphReference]:
     return refs
 
 def _pq_table(pq: dict[str, Any] | None) -> MetricTable | None:
+    """Expose only relationship metrics actually calculated by the P-Q-S-PF engine."""
     if not pq:
         return None
     rows = []
     for phase in pq.get("phases", []):
-        metrics = {m.get("name"): m for m in phase.get("metrics", []) if isinstance(m, dict)}
-        def v(name: str) -> str:
-            value = metrics.get(name, {}).get("value")
-            return "Not available" if value is None else f"{value:.3f}"
-        if metrics:
-            rows.append([str(phase.get("phase", "")), v("Mean active power"), v("Mean reactive power"), v("Mean apparent power"), v("Mean power factor"), v("Mean displacement power factor")])
+        for metric in phase.get("metrics", []):
+            name = str(metric.get("name", ""))
+            value = metric.get("value")
+            if value is None:
+                continue
+            rows.append([
+                str(phase.get("phase", "")), name,
+                f"{float(value):.5f}", str(metric.get("unit") or ""),
+                str(metric.get("sample_count", phase.get("sample_count", ""))),
+            ])
     if not rows:
         return None
     return MetricTable(
-        table_id="pq_phase_summary",
-        title="P-Q-S-PF Phase Summary",
-        columns=["Phase", "P (kW)", "Q (kVAR)", "S (kVA)", "PF", "DPF"],
+        table_id="pq_relationship_metrics",
+        title="P-Q-S-PF Relationship Metrics",
+        columns=["Phase / total", "Metric", "Value", "Unit", "Samples"],
         rows=rows,
-        notes=["Values are taken from the validated P-Q-S-PF analysis artifact; unavailable quantities are not fabricated."],
+        notes=["Only metrics present in the analysis artifact are shown. This artifact does not provide phase-wise mean P, Q, S, PF and DPF; these averages are not inferred."]
+    )
+
+def _series_table(data: dict[str, Any] | None, title: str, table_id: str) -> MetricTable | None:
+    if not data:
+        return None
+    rows = []
+    for item in data.get("series_results", []):
+        if not item.get("valid_samples"):
+            continue
+        rows.append([
+            str(item.get("phase") or "Overall"),
+            str(item.get("connection") or ""),
+            str(item.get("source_column") or item.get("normalized_parameter") or ""),
+            str(item.get("unit") or ""),
+            str(item.get("valid_samples", "")),
+            f"{float(item['minimum']):.3f}" if item.get("minimum") is not None else "Not available",
+            f"{float(item['mean']):.3f}" if item.get("mean") is not None else "Not available",
+            f"{float(item['maximum']):.3f}" if item.get("maximum") is not None else "Not available",
+        ])
+    if not rows:
+        return None
+    return MetricTable(
+        table_id=table_id, title=title,
+        columns=["Phase", "Connection", "Source channel", "Unit", "Valid samples", "Minimum", "Mean", "Maximum"],
+        rows=rows,
+        notes=["Descriptive statistics are taken from the corresponding validated analysis artifact; they are not compliance assessments."]
     )
 
 def _harmonic_table(harmonic: dict[str, Any] | None) -> MetricTable | None:
@@ -154,6 +185,9 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
     findings_json = _load(output_dir / "finding_engine.json") or {}
     pq = _load(output_dir / "pq_relationship_analysis.json")
     harmonic = _load(output_dir / "harmonic_analysis.json")
+    voltage = _load(output_dir / "voltage_analysis.json")
+    current = _load(output_dir / "current_analysis.json")
+    frequency = _load(output_dir / "frequency_analysis.json")
 
     measurement_start = measurement_end = None
     sampling = None
@@ -185,28 +219,40 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
 
     pq_findings = [f for f in findings if f.finding_id.startswith("PQ-")]
     pq_table = _pq_table(pq)
-    if pq_table or pq_findings:
+    if pq_table:
         sections.append(ReportSection(
-            section_id="main_incomer_power",
-            title="1. Main Incomer — Power & Power Factor",
-            summary="Measured/calculated P-Q-S-PF relationships available from the validated dataset.",
-            tables=[pq_table] if pq_table else [],
+            section_id="main_incomer_power", title="1. Main Incomer — Power & Power Factor",
+            summary="P-Q-S-PF relationship metrics available from the validated analysis artifact.",
+            tables=[pq_table],
             graphs=[g for g in graphs if g.graph_id in {"active_power", "reactive_power", "apparent_power", "power_factor", "displacement_power_factor", "tan_phi"}],
-            observations=pq_findings,
         ))
 
-    pq_quality_findings = [f for f in findings if any(k in f.category.lower() for k in ("voltage", "current", "frequency", "unbalance"))]
-    if pq_quality_findings:
+    voltage_table = _series_table(voltage, "Voltage Descriptive Summary", "voltage_summary")
+    voltage_ids = {"voltage_phase_phase", "voltage_phase_neutral", "voltage_thd_phase_neutral", "voltage_thd_phase_phase"}
+    if voltage_table or any(g.graph_id in voltage_ids for g in graphs):
         sections.append(ReportSection(
-            section_id="power_quality",
-            title="2. Power Quality",
-            summary="Power-quality observations are included only for parameters actually validated and analysed.",
-            graphs=[g for g in graphs if g.graph_id in {
-                "voltage_phase_phase", "voltage_phase_neutral", "current",
-                "frequency", "voltage_thd_phase_neutral",
-                "voltage_thd_phase_phase", "current_thd",
-            }],
-            observations=pq_quality_findings,
+            section_id="voltage_analysis", title="2. Voltage Analysis",
+            summary="Voltage descriptive statistics and available phase/connection-specific trends.",
+            tables=[voltage_table] if voltage_table else [],
+            graphs=[g for g in graphs if g.graph_id in voltage_ids],
+        ))
+
+    current_table = _series_table(current, "Current Descriptive Summary", "current_summary")
+    if current_table or any(g.graph_id == "current" for g in graphs):
+        sections.append(ReportSection(
+            section_id="current_analysis", title="3. Current Analysis",
+            summary="Three phase-current channels are shown together; neutral current is excluded from the combined phase-current trend.",
+            tables=[current_table] if current_table else [],
+            graphs=[g for g in graphs if g.graph_id == "current"],
+        ))
+
+    frequency_table = _series_table(frequency, "Frequency Descriptive Summary", "frequency_summary")
+    if frequency_table or any(g.graph_id == "frequency" for g in graphs):
+        sections.append(ReportSection(
+            section_id="frequency_analysis", title="4. Frequency Analysis",
+            summary="Frequency statistics and trend where validated measurements are available.",
+            tables=[frequency_table] if frequency_table else [],
+            graphs=[g for g in graphs if g.graph_id == "frequency"],
         ))
 
     harmonic_findings = [f for f in findings if f.finding_id.startswith("HARM-")]
@@ -214,19 +260,16 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
     harmonic_graphs = [g for g in graphs if "harmonic" in g.graph_id]
     if harmonic_table or harmonic_findings or harmonic_graphs:
         sections.append(ReportSection(
-            section_id="harmonic_analysis",
-            title="3. Harmonic Analysis",
-            summary="Harmonic trends and spectra are reported from validated harmonic data. No external harmonic limit is assumed.",
+            section_id="harmonic_analysis", title="5. Harmonic Analysis",
+            summary="Harmonic trends and spectra from validated harmonic data; no external harmonic limit is assumed.",
             tables=[harmonic_table] if harmonic_table else [],
             graphs=harmonic_graphs,
-            observations=harmonic_findings,
         ))
 
     if findings:
         sections.append(ReportSection(
-            section_id="engineering_findings",
-            title="4. Engineering Findings",
-            summary="Each finding retains the evidence chain generated by the engineering finding engine.",
+            section_id="engineering_findings", title="6. Engineering Findings",
+            summary="Each engineering finding is presented once with its evidence chain.",
             observations=findings,
         ))
 
