@@ -242,6 +242,11 @@ def run_graph_engine_qa(
                     f"source={source_valid_count}"
                 )
 
+        if graph_id.startswith("voltage_thd"):
+            connections = {s.get("connection") for s in graph.get("series", [])}
+            if len(connections) > 1:
+                graph_errors.append("Voltage THD graph mixes connection types.")
+
         status = (
             "FAIL"
             if graph_errors
