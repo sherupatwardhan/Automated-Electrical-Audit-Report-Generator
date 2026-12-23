@@ -50,41 +50,50 @@ def _qa(name: str, data: Any) -> QAStatus:
     )
 
 def _graphs(output_dir: Path) -> list[GraphReference]:
-    refs = []
+    """Load only manifest-declared graphs that exist in the current output set."""
+    refs: list[GraphReference] = []
+    seen: set[str] = set()
+
+    def add_items(items: Any) -> None:
+        if not isinstance(items, list):
+            return
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            filename = item.get("file_name")
+            if not filename or filename in seen:
+                continue
+            path = output_dir / "graphs" / str(filename)
+            if not path.is_file() or path.stat().st_size <= 0:
+                continue
+            refs.append(GraphReference(
+                graph_id=str(item.get("graph_id", filename)),
+                title=str(item.get("title", filename)),
+                file_name=str(filename),
+                path=str(path),
+                status="GENERATED",
+                notes=list(item.get("notes", [])),
+            ))
+            seen.add(str(filename))
+
+    # The general graph engine is the authoritative source for its 13 graphs.
     manifest = _load(output_dir / "graphs" / "graph_manifest.json")
     if isinstance(manifest, dict):
-        items = manifest.get("generated_graphs", [])
-        for item in items:
-            filename = item.get("file_name")
-            if not filename:
-                continue
-            path = output_dir / "graphs" / filename
-            if path.exists() and path.stat().st_size:
-                refs.append(GraphReference(
-                    graph_id=str(item.get("graph_id", filename)),
-                    title=str(item.get("title", filename)),
-                    file_name=filename,
-                    path=str(path),
-                    status="GENERATED",
-                    notes=list(item.get("notes", [])),
-                ))
-    # Harmonic graph engine can also have a separate result file.
+        add_items(manifest.get("generated_graphs", []))
+
+    # Individual harmonic spectrum outputs are stored under voltage/current
+    # keys, each with its own generated_graphs collection.
     hmanifest = _load(output_dir / "harmonic_graphs.json")
     if isinstance(hmanifest, dict):
-        seen = {g.file_name for g in refs}
-        for item in hmanifest.get("generated_graphs", []):
-            filename = item.get("file_name")
-            if filename and filename not in seen:
-                path = output_dir / "graphs" / filename
-                if path.exists() and path.stat().st_size:
-                    refs.append(GraphReference(
-                        graph_id=str(item.get("graph_id", filename)),
-                        title=str(item.get("title", filename)),
-                        file_name=filename,
-                        path=str(path),
-                        status="GENERATED",
-                        notes=list(item.get("notes", [])),
-                    ))
+        if isinstance(hmanifest.get("generated_graphs"), list):
+            # Retain compatibility with an earlier flat manifest structure.
+            add_items(hmanifest["generated_graphs"])
+        else:
+            for family in ("voltage", "current"):
+                result = hmanifest.get(family)
+                if isinstance(result, dict):
+                    add_items(result.get("generated_graphs", []))
+
     return refs
 
 def _pq_table(pq: dict[str, Any] | None) -> MetricTable | None:
@@ -192,7 +201,11 @@ def build_m1_report_data(output_dir: str | Path, source_file: str | Path) -> M1R
             section_id="power_quality",
             title="2. Power Quality",
             summary="Power-quality observations are included only for parameters actually validated and analysed.",
-            graphs=[g for g in graphs if g.graph_id in {"voltage_phase_phase", "voltage_phase_neutral", "current", "frequency", "voltage_thd", "current_thd"}],
+            graphs=[g for g in graphs if g.graph_id in {
+                "voltage_phase_phase", "voltage_phase_neutral", "current",
+                "frequency", "voltage_thd_phase_neutral",
+                "voltage_thd_phase_phase", "current_thd",
+            }],
             observations=pq_quality_findings,
         ))
 
