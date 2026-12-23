@@ -225,7 +225,7 @@ def _series_record(
         connection=getattr(descriptor, "connection", None),
         measurement=getattr(descriptor, "measurement", None),
         unit=getattr(descriptor, "unit", None),
-        plotted_unit=plotted_unit or getattr(descriptor, "unit", None),
+        plotted_unit=(plotted_unit if plotted_unit is not None else getattr(descriptor, "unit", None)),
         source_sheet=str(getattr(descriptor, "source_sheet", "")),
         source_column=str(getattr(descriptor, "source_column", "")),
         valid_sample_count=int(numeric.notna().sum()),
