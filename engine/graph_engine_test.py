@@ -142,7 +142,7 @@ class WorkbookDataset:
         import re
 
         m = re.match(
-            r"^(V[123])-(N|[123])\s+rms$",
+            r"^(V[123])-(N|[123])\\s+rms$",
             column,
             re.I,
         )
@@ -151,7 +151,7 @@ class WorkbookDataset:
             connection = "phase-neutral" if m.group(2).upper() == "N" else "phase-phase"
             return "voltage_rms", phase, connection, "rms", "V rms"
 
-        m = re.match(r"^(A1|A2|A3|AN)\s+rms$", column, re.I)
+        m = re.match(r"^(A1|A2|A3|AN)\\s+rms$", column, re.I)
         if m:
             channel = m.group(1).upper()
             phase = "neutral" if channel == "AN" else cls._phase(channel[-1])
@@ -160,17 +160,17 @@ class WorkbookDataset:
         if column == "Hz":
             return "frequency", None, None, "frequency", "Hz"
 
-        m = re.match(r"^P(1|2|3|T)\s+\(W\)$", column, re.I)
+        m = re.match(r"^P(1|2|3|T)\\s+\\(W\\)$", column, re.I)
         if m:
             phase = "total" if m.group(1).upper() == "T" else cls._phase(m.group(1))
             return "active_power", phase, None, None, "W"
 
-        m = re.match(r"^N(1|2|3|T)\s+\(var\)$", column, re.I)
+        m = re.match(r"^N(1|2|3|T)\\s+\\(var\\)$", column, re.I)
         if m:
             phase = "total" if m.group(1).upper() == "T" else cls._phase(m.group(1))
             return "reactive_power", phase, None, None, "var"
 
-        m = re.match(r"^S(1|2|3|T)\s+\(VA\)$", column, re.I)
+        m = re.match(r"^S(1|2|3|T)\\s+\\(VA\\)$", column, re.I)
         if m:
             phase = "total" if m.group(1).upper() == "T" else cls._phase(m.group(1))
             return "apparent_power", phase, None, None, "VA"
@@ -180,18 +180,18 @@ class WorkbookDataset:
             phase = "total" if m.group(1).upper() == "T" else cls._phase(m.group(1))
             return "power_factor", phase, None, None, None
 
-        m = re.match(r"^Cos\s+φ(1|2|3|T)\s+\(DPF\)$", column, re.I)
+        m = re.match(r"^Cos\\s+φ(1|2|3|T)\\s+\\(DPF\\)$", column, re.I)
         if m:
             phase = "total" if m.group(1).upper() == "T" else cls._phase(m.group(1))
             return "displacement_power_factor", phase, None, None, None
 
-        m = re.match(r"^Tan\s+φ(1|2|3|T)$", column, re.I)
+        m = re.match(r"^Tan\\s+φ(1|2|3|T)$", column, re.I)
         if m:
             phase = "total" if m.group(1).upper() == "T" else cls._phase(m.group(1))
             return "tan_phi", phase, None, None, None
 
         m = re.match(
-            r"^(V1-N|V2-N|V3-N|V1-2|V2-3|V3-1|A1|A2|A3)\s+THDf$",
+            r"^(V1-N|V2-N|V3-N|V1-2|V2-3|V3-1|A1|A2|A3)\\s+THDf$",
             column,
             re.I,
         )
@@ -245,8 +245,20 @@ class WorkbookDataset:
 
 def load_module(path: Path, name: str):
     spec = importlib.util.spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Unable to create an import specification for {path}")
+
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+
+    # dataclasses (and other module introspection) expect the module to be
+    # registered under its import name while exec_module() executes it.
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except Exception:
+        sys.modules.pop(name, None)
+        raise
+
     return module
 
 
