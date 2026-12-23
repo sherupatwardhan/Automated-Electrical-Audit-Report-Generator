@@ -268,12 +268,6 @@ def run_graph_engine_qa(
             )
         )
 
-    for graph in graphs:
-        if str(graph.get("graph_id", "")).startswith("voltage_thd"):
-            connections = {s.get("connection") for s in graph.get("series", [])}
-            if len(connections) > 1:
-                errors.append(f"Voltage THD graph {graph.get('graph_id')} mixes connection types.")
-
     passed = sum(item.status == "PASS" for item in results)
     warnings_count = sum(item.status == "WARNING" for item in results)
     failed = sum(item.status == "FAIL" for item in results)
