@@ -18,6 +18,10 @@ from engine.normalized_data import (
     run_normalized_dataset_self_test,
 )
 
+from engine.voltage_analysis import run_voltage_analysis
+from engine.current_analysis import run_current_analysis
+from engine.frequency_analysis import run_frequency_analysis
+
 from engine.power_analysis import run_power_analysis
 from engine.power_analysis_qa import run_power_analysis_qa
 
@@ -532,6 +536,28 @@ def main() -> None:
     print()
     print("Normalized dataset metadata written to:")
     print("  output\\m0_normalized_dataset.json")
+
+    # ============================================================
+    # VOLTAGE / CURRENT / FREQUENCY DESCRIPTIVE ANALYSIS
+    # ============================================================
+
+    # These engines operate on the normalized dataset and analyse only
+    # parameters actually present in the supplied workbook. They do not
+    # apply external limits or make compliance conclusions.
+    voltage_analysis = run_voltage_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "voltage_analysis.json",
+    )
+
+    current_analysis = run_current_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "current_analysis.json",
+    )
+
+    frequency_analysis = run_frequency_analysis(
+        dataset=normalized_dataset,
+        output_path=output_dir / "frequency_analysis.json",
+    )
 
     # ============================================================
     # POWER ANALYSIS
