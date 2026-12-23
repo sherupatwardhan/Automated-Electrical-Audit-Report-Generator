@@ -20,7 +20,7 @@ import pandas as pd
 
 
 ROOT = Path(__file__).resolve().parent
-WORKBOOK = ROOT / "M1.xlsx"
+WORKBOOK = ROOT.parent / "input" / "M1.xlsx"
 OUTPUT = ROOT / "graph_test_output"
 
 sys.path.insert(0, str(ROOT))
