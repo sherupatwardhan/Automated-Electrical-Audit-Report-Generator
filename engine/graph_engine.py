@@ -457,9 +457,9 @@ def run_graph_generation(
             y_axis_label="Current RMS (A)",
             connection="current_channel",
             measurement="rms",
-            phases=["L1", "L2", "L3", "neutral"],
+            phases=["L1", "L2", "L3"],
             notes=[
-                "Neutral current is included only when an actual validated neutral-current series exists."
+                "Only the three measured phase-current series (L1, L2, L3) are included; neutral current is intentionally excluded."
             ],
         ),
         dict(
