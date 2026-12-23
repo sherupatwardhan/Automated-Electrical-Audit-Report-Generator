@@ -30,7 +30,7 @@ import pandas as pd
 
 
 MODULE_NAME = "graph_engine_qa"
-MODULE_VERSION = "1.0.0"
+MODULE_VERSION = "1.1.0"
 
 
 @dataclass
@@ -165,6 +165,31 @@ def run_graph_engine_qa(
         source_sheet_check = "PASS"
         source_column_check = "PASS"
         sample_count_check = "PASS"
+
+        alignment = graph.get("timestamp_alignment")
+        if not isinstance(alignment, dict):
+            graph_warnings.append("Timestamp alignment metadata is absent.")
+        else:
+            required_alignment_fields = {
+                "series_count", "union_timestamp_count",
+                "common_timestamp_count", "fully_aligned",
+                "per_series_timestamp_counts",
+            }
+            missing_fields = required_alignment_fields.difference(alignment)
+            if missing_fields:
+                graph_errors.append(
+                    "Timestamp alignment metadata is incomplete: "
+                    + ", ".join(sorted(missing_fields))
+                )
+            counts = alignment.get("per_series_timestamp_counts", [])
+            if len(counts) != len(graph.get("series", [])):
+                graph_errors.append(
+                    "Timestamp alignment series count does not match manifest series."
+                )
+            if alignment.get("common_timestamp_count", 0) > alignment.get("union_timestamp_count", 0):
+                graph_errors.append(
+                    "Common timestamp count exceeds union timestamp count."
+                )
 
         for series in graph.get("series", []):
             source_sheet = str(series.get("source_sheet", ""))
