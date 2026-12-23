@@ -12,6 +12,7 @@ rather than a separate, simplified workbook parser.
 from pathlib import Path
 import json
 import sys
+import math
 
 ROOT = Path(__file__).resolve().parent
 PROJECT_ROOT = ROOT.parent
@@ -26,7 +27,7 @@ from engine.structure_detector import StructureDetector
 from engine.data_validator import DataValidator
 from engine.parameter_mapper import ParameterMapper
 from engine.normalized_data import NormalizedDatasetBuilder
-from engine.graph_engine import run_graph_generation
+from engine.graph_engine import run_graph_generation, _power_unit_conversion
 from engine.graph_engine_qa import run_graph_engine_qa
 
 
@@ -121,6 +122,12 @@ def main():
             f"M1 test workbook not found: {WORKBOOK}"
         )
 
+    assert _power_unit_conversion("active_power", "W") == (0.001, "kW")
+    assert _power_unit_conversion("reactive_power", "var") == (0.001, "kVAR")
+    assert _power_unit_conversion("apparent_power", "VA") == (0.001, "kVA")
+    assert _power_unit_conversion("active_power", "kW") == (1.0, "kW")
+    assert math.isnan(_power_unit_conversion("active_power", "unknown")[0])
+
     dataset = build_production_dataset(WORKBOOK)
     dataset_summary = dataset.summary()
 
@@ -146,6 +153,7 @@ def main():
         "qa_failed": qa.failed_graph_count,
         "qa_warnings": qa.warning_graph_count,
         "qa_errors": qa.errors,
+        "power_unit_conversion_checks": "PASS",
     }
 
     OUTPUT.mkdir(parents=True, exist_ok=True)
